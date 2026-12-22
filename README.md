@@ -1,5 +1,13 @@
 # Binance Telegram Crypto Bot
 
+<p align="center">
+  <img src="assets/bot-avatar.png" alt="Crypto Price Bot avatar" width="280" />
+</p>
+
+<p align="center">
+  A Telegram bot for Binance spot prices, coin listings, and candlestick charts.
+</p>
+
 A Python Telegram bot built with Flask. It fetches spot prices and candlestick data from Binance public market-data endpoints and sends prices and chart images to Telegram.
 
 ## Features
