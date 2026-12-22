@@ -87,6 +87,8 @@ For continuous availability, select a paid always-on web service. Free hosting t
 |---|---|
 | `/start` | Welcome message |
 | `/help` | Help and supported intervals |
+| `/coins` | First page of active Binance USDT spot coins |
+| `/coins 2` | Second page of the coin list (40 coins per page) |
 | `/price BTC` | Latest BTC/USDT price |
 | `/price ETHUSDT` | Latest ETH/USDT price |
 | `/chart BTC` | BTC/USDT 1-hour candlestick chart |
@@ -98,6 +100,7 @@ Supported chart intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h
 
 - Price: `https://data-api.binance.vision/api/v3/ticker/price`
 - Candles: `https://data-api.binance.vision/api/v3/klines`
+- Coin list: `https://data-api.binance.vision/api/v3/exchangeInfo`
 - Telegram Bot API: `https://core.telegram.org/bots/api`
 
 ## Security and limitations

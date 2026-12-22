@@ -19,6 +19,8 @@ BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip()
 TELEGRAM_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
 BINANCE_PRICE_API = "https://data-api.binance.vision/api/v3/ticker/price"
+BINANCE_EXCHANGE_INFO_API = "https://data-api.binance.vision/api/v3/exchangeInfo"
+COINS_PER_PAGE = 40
 
 app = Flask(__name__)
 
@@ -90,6 +92,21 @@ def get_crypto_price(raw_symbol):
         return None, "Could not read the price returned by Binance."
 
 
+def get_binance_coins():
+    """Return unique base assets that have an active Binance USDT spot pair."""
+    response = session.get(BINANCE_EXCHANGE_INFO_API, timeout=20)
+    response.raise_for_status()
+    data = response.json()
+    coins = {
+        item["baseAsset"]
+        for item in data.get("symbols", [])
+        if item.get("status") == "TRADING"
+        and item.get("quoteAsset") == "USDT"
+        and item.get("isSpotTradingAllowed", True)
+    }
+    return sorted(coins)
+
+
 def handle_message(message):
     chat = message.get("chat", {})
     chat_id = chat.get("id")
@@ -109,6 +126,8 @@ def handle_message(message):
             "/price BTC - latest BTC/USDT price\n"
             "/chart BTC - 1-hour candlestick chart\n"
             "/chart ETH 4h - chart with a timeframe\n"
+            "/coins - list Binance USDT spot coins\n"
+            "/coins 2 - show page 2 of the coin list\n"
             "/help - show help\n\n"
             "Prices and candles are fetched from Binance public market data.",
         )
@@ -121,11 +140,48 @@ def handle_message(message):
             "/price ETHUSDT\n"
             "/chart BTC\n"
             "/chart BTC 15m\n"
-            "/chart ETH 4h\n\n"
+            "/chart ETH 4h\n"
+            "/coins [page] - list Binance USDT spot coins\n\n"
             "Chart intervals: 1m, 5m, 15m, 30m, 1h, 2h, 4h, "
             "6h, 8h, 12h, 1d, 3d, 1w, 1M.\n"
             "Charts show up to 100 recent candles.",
         )
+
+    elif command == "/coins":
+        if len(parts) > 2:
+            send_message(chat_id, "Usage: /coins [page]\nExample: /coins 2")
+            return
+        try:
+            page = int(parts[1]) if len(parts) == 2 else 1
+            if page < 1:
+                raise ValueError
+            coins = get_binance_coins()
+            total_pages = max(1, (len(coins) + COINS_PER_PAGE - 1) // COINS_PER_PAGE)
+            if page > total_pages:
+                send_message(chat_id, f"Page {page} does not exist. There are {total_pages} pages. Try /coins {total_pages}")
+                return
+            start = (page - 1) * COINS_PER_PAGE
+            page_coins = coins[start:start + COINS_PER_PAGE]
+            listing = "\n".join(f"• {coin}/USDT" for coin in page_coins)
+            send_message(
+                chat_id,
+                f"🪙 Binance USDT Spot Coins\n"
+                f"Page {page}/{total_pages} · {len(coins)} coins\n\n"
+                f"{listing}\n\n"
+                f"Next: /coins {page + 1}" if page < total_pages else
+                f"🪙 Binance USDT Spot Coins\n"
+                f"Page {page}/{total_pages} · {len(coins)} coins\n\n"
+                f"{listing}\n\n"
+                f"Use /coins 1 to return to the first page."
+            )
+        except ValueError:
+            send_message(chat_id, "Page must be a positive number. Usage: /coins [page]")
+        except requests.RequestException:
+            logger.exception("Binance coin list request failed")
+            send_message(chat_id, "⚠️ Could not load Binance's coin list. Please try again.")
+        except (KeyError, TypeError, AttributeError):
+            logger.exception("Unexpected Binance exchange information response")
+            send_message(chat_id, "⚠️ Binance returned an unexpected coin list. Please try again.")
 
     elif command == "/price":
         if len(parts) != 2:
